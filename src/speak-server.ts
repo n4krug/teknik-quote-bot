@@ -7,7 +7,28 @@ import { config } from './config';
 import { speakQuote, takeQuote, type RenderedQuote } from './speak-service';
 
 const MAX_BODY_BYTES = 4096;
+const QUOTE_TIMEOUT_MS = 45_000;
 const PAGE_FILE = path.join(__dirname, '..', 'public', 'index.html');
+
+function withTimeout<T>(promise: Promise<T>): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(
+      () => reject(new Error('Timed out getting a quote.')),
+      QUOTE_TIMEOUT_MS,
+    );
+
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error: unknown) => {
+        clearTimeout(timer);
+        reject(error);
+      },
+    );
+  });
+}
 
 function sendJson(res: ServerResponse, status: number, body: unknown): void {
   const payload = JSON.stringify(body);
@@ -126,7 +147,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       }
 
       if (route.searchParams.get('mode') === 'audio') {
-        sendAudio(res, await takeQuote(channelId));
+        sendAudio(res, await withTimeout(takeQuote(channelId)));
         return;
       }
 
@@ -136,6 +157,10 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
 
     sendJson(res, 404, { error: `No route for ${req.method} ${route.pathname}` });
   } catch (error) {
+    if (res.headersSent) {
+      res.end();
+      return;
+    }
     sendJson(res, 500, { error: error instanceof Error ? error.message : String(error) });
   }
 }

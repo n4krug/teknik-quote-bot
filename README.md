@@ -120,10 +120,12 @@ curl -X POST 'http://127.0.0.1:7433/speak?mode=audio' -H 'content-type: applicat
 The server only listens on loopback, and is not exposed outside the host (in
 Docker: only inside the container).
 
-Synthesis uses [`edge-tts-universal`](https://github.com/travisvn/edge-tts-universal)
-(Microsoft Edge's neural voices — no API key, no cost), so quality is the neural
-`sv-SE` voices rather than a robotic formant synth. The trade-off is that it
-needs network access at runtime.
+Synthesis talks directly to Microsoft Edge's Read Aloud WebSocket (neural voices,
+no API key, no cost), so quality is the neural `sv-SE` voices rather than a
+robotic formant synth. The trade-off is that it needs network access at runtime,
+and that Microsoft occasionally changes the endpoint or its handshake token —
+`src/tts.ts` implements the current one and fails with a visible error (rather
+than hanging) if it stops working.
 
 The bot **pre-renders the next quote while idle**: when it starts, and again after
 every `/speak`, it fetches a quote and synthesizes it in the background. A

@@ -75,11 +75,12 @@ export function primeQuote(channelId = config.quoteChannelId): void {
   prepared = pending;
   preparedChannelId = channelId;
 
-  void pending.catch(() => {
+  void pending.catch((error: unknown) => {
     if (prepared === pending) {
       prepared = undefined;
       preparedChannelId = undefined;
     }
+    console.error('Could not prepare a quote:', error instanceof Error ? error.message : String(error));
   });
 }
 
