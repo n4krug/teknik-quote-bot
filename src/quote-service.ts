@@ -4,6 +4,10 @@ import { config } from './config';
 
 const PAGE_SIZE = 100;
 const QUOTABLE_TYPES: ReadonlySet<number> = new Set([MessageType.Default, MessageType.Reply]);
+const MENTION_PATTERN = /<@!?(\d{17,20})>/g;
+
+/** Quote-channel messages are written as "<quote text> - <name>". */
+export const QUOTE_SEPARATOR = ' - ';
 
 export interface QuoteMessage {
   id: string;
@@ -72,6 +76,40 @@ function mentionNames(message: Message): Record<string, string> {
   return names;
 }
 
+export interface QuotedName {
+  /** The name as written, for display. */
+  display: string;
+  /** Normalized key used for grouping spellings of the same name. */
+  key: string;
+}
+
+/**
+ * Pull the quoted person out of a quote-channel message. Uses the last
+ * separator so a dash inside the quote text does not confuse it.
+ */
+export function quotedName(content: string): QuotedName | null {
+  const separatorIndex = content.lastIndexOf(QUOTE_SEPARATOR);
+  if (separatorIndex === -1) return null;
+
+  const display = content
+    .slice(separatorIndex + QUOTE_SEPARATOR.length)
+    .trim()
+    .replace(/[.!?;,:]+$/, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  if (!display) return null;
+
+  return { display, key: display.toLocaleLowerCase('sv-SE') };
+}
+
+export function withMentionNames(quote: QuoteMessage): string {
+  return quote.content.replace(
+    MENTION_PATTERN,
+    (_match, id: string) => quote.mentionNames[id] ?? '',
+  );
+}
+
 export function toQuoteMessage(message: Message): QuoteMessage {
   const image = message.attachments.find(
     (attachment) => attachment.contentType?.startsWith('image/') ?? false,
@@ -106,10 +144,15 @@ function isQuotable(message: QuoteMessage, cutoff: number | null): boolean {
   return true;
 }
 
-export function selectQuote(messages: QuoteMessage[]): QuoteMessage | null {
+/** The messages the bot considers quotes, matching the filters used everywhere. */
+export function quotableMessages(messages: QuoteMessage[]): QuoteMessage[] {
   const cutoff =
     config.minAgeSeconds > 0 ? Date.now() - config.minAgeSeconds * 1000 : null;
-  const candidates = messages.filter((message) => isQuotable(message, cutoff));
+  return messages.filter((message) => isQuotable(message, cutoff));
+}
+
+export function selectQuote(messages: QuoteMessage[]): QuoteMessage | null {
+  const candidates = quotableMessages(messages);
 
   if (candidates.length === 0) return null;
   return candidates[randomInt(candidates.length)];

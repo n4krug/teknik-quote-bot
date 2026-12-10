@@ -124,6 +124,72 @@
       p.status[data-error="true"] {
         color: #f28b82;
       }
+
+      #leaderboard {
+        margin-top: 2.5rem;
+        padding-top: 1.5rem;
+        border-top: 1px solid #34373d;
+        text-align: left;
+      }
+
+      .leaderboard-head {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 0.5rem;
+      }
+
+      #leaderboard h2 {
+        margin: 0;
+        font-size: 0.9rem;
+        font-weight: 600;
+        letter-spacing: 0.02em;
+        text-transform: uppercase;
+        color: #9aa0aa;
+      }
+
+      #leaderboard button {
+        padding: 0.35rem 0.9rem;
+        font-size: 0.8rem;
+      }
+
+      #leaderboard-info {
+        margin: 0.35rem 0 0;
+        font-size: 0.8rem;
+        color: #9aa0aa;
+      }
+
+      #leaderboard-list {
+        margin: 1rem 0 0;
+        padding: 0;
+        list-style: none;
+        display: grid;
+        gap: 0.35rem;
+      }
+
+      #leaderboard-list li {
+        display: flex;
+        justify-content: space-between;
+        gap: 1rem;
+        padding: 0.4rem 0.75rem;
+        border-radius: 0.5rem;
+        background: #1e2026;
+      }
+
+      #leaderboard-list li:first-child {
+        background: #2a2d52;
+      }
+
+      #leaderboard-list .rank {
+        margin-right: 0.6rem;
+        color: #9aa0aa;
+      }
+
+      #leaderboard-list .count {
+        color: #9aa0aa;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
     </style>
   </head>
   <body>
@@ -142,6 +208,15 @@
         </div>
         <blockquote id="quote"></blockquote>
         <cite id="author"></cite>
+
+        <section id="leaderboard">
+          <div class="leaderboard-head">
+            <h2>Mest citerade</h2>
+            <button id="refresh-leaderboard" class="secondary" type="button">Uppdatera</button>
+          </div>
+          <p id="leaderboard-info"></p>
+          <ol id="leaderboard-list"></ol>
+        </section>
       </div>
 
       <p id="status" class="status"></p>
@@ -156,6 +231,9 @@
       const unlockForm = document.getElementById('unlock');
       const passphraseEl = document.getElementById('passphrase');
       const appEl = document.getElementById('app');
+      const leaderboardList = document.getElementById('leaderboard-list');
+      const leaderboardInfo = document.getElementById('leaderboard-info');
+      const refreshButton = document.getElementById('refresh-leaderboard');
       const audio = new Audio();
 
       const PASSPHRASE_KEY = 'quote-bot-passphrase';
@@ -175,6 +253,7 @@
       function showApp() {
         unlockForm.hidden = true;
         appEl.hidden = false;
+        void loadLeaderboard();
       }
 
       function showUnlock() {
@@ -215,6 +294,48 @@
           showApp();
         } catch (error) {
           status(error instanceof Error ? error.message : String(error), true);
+        }
+      }
+
+      async function loadLeaderboard() {
+        refreshButton.disabled = true;
+
+        try {
+          const response = await request('/leaderboard', { headers: headers() });
+
+          if (!response.ok) {
+            const detail = await response.json().catch(() => null);
+            throw new Error(detail?.error ?? `Kunde inte hämta topplistan (status ${response.status}).`);
+          }
+
+          const data = await response.json();
+          const rows = [];
+
+          for (const [index, entry] of data.entries.entries()) {
+            const item = document.createElement('li');
+
+            const label = document.createElement('span');
+            const rank = document.createElement('span');
+            rank.className = 'rank';
+            rank.textContent = `${index + 1}.`;
+            label.append(rank, document.createTextNode(entry.name));
+
+            const count = document.createElement('span');
+            count.className = 'count';
+            count.textContent = `${entry.count} citat`;
+
+            item.append(label, count);
+            rows.push(item);
+          }
+
+          leaderboardList.replaceChildren(...rows);
+          leaderboardInfo.textContent = rows.length
+            ? `Senaste ${data.window} meddelandena · ${data.total} citat med namn`
+            : 'Inga citat med namn hittades.';
+        } catch (error) {
+          status(error instanceof Error ? error.message : String(error), true);
+        } finally {
+          refreshButton.disabled = false;
         }
       }
 
@@ -268,6 +389,7 @@
 
       button.addEventListener('click', () => void speak());
       replayButton.addEventListener('click', () => void replay());
+      refreshButton.addEventListener('click', () => void loadLeaderboard());
       unlockForm.addEventListener('submit', (event) => void unlock(event));
       void start();
     </script>

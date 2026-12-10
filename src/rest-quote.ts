@@ -72,7 +72,7 @@ async function toQuoteMessage(
   };
 }
 
-export async function fetchQuote(channelId: string): Promise<QuoteMessage | null> {
+export async function fetchQuoteMessages(channelId: string): Promise<QuoteMessage[]> {
   if (!channelId) {
     throw new Error('No channel given. Pass a channel ID argument or set QUOTE_CHANNEL_ID in .env');
   }
@@ -80,9 +80,9 @@ export async function fetchQuote(channelId: string): Promise<QuoteMessage | null
   const rest = new REST({ version: '10' }).setToken(config.token);
   const raw = await fetchMessages(rest, channelId, config.historyLimit);
 
-  const messages = await Promise.all(
-    raw.map((message) => toQuoteMessage(message, rest, channelId)),
-  );
+  return Promise.all(raw.map((message) => toQuoteMessage(message, rest, channelId)));
+}
 
-  return selectQuote(messages);
+export async function fetchQuote(channelId: string): Promise<QuoteMessage | null> {
+  return selectQuote(await fetchQuoteMessages(channelId));
 }

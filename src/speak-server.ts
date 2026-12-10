@@ -4,6 +4,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import { config } from './config';
+import { fetchLeaderboard } from './leaderboard';
 import { speakQuote, takeQuote, type RenderedQuote } from './speak-service';
 
 const MAX_BODY_BYTES = 4096;
@@ -120,6 +121,24 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
 
     if (req.method === 'GET' && route.pathname === '/config') {
       sendJson(res, 200, { passphraseRequired: Boolean(config.webPassphrase) });
+      return;
+    }
+
+    if (req.method === 'GET' && route.pathname === '/leaderboard') {
+      if (!isAuthorized(req)) {
+        sendJson(res, 401, { error: 'Wrong passphrase.' });
+        return;
+      }
+
+      const channelId = route.searchParams.get('channelId')?.trim() || config.quoteChannelId;
+
+      if (!channelId) {
+        sendJson(res, 400, { error: 'No channel given. Pass channelId or set QUOTE_CHANNEL_ID.' });
+        return;
+      }
+
+      const top = Number.parseInt(route.searchParams.get('top') ?? '', 10);
+      sendJson(res, 200, await withTimeout(fetchLeaderboard(channelId, top)));
       return;
     }
 

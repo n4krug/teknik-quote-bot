@@ -48,6 +48,36 @@ security — put it behind HTTPS (a tunnel or reverse proxy) if you expose it. W
 `WEB_PASSPHRASE` is empty the page and endpoints stay open, and the bot logs a
 warning at startup.
 
+### Leaderboard
+
+The page also has a **Mest citerade** widget: a top 10 of the people named after
+the dash in quote messages (`"<quote text> - Namn"`). It counts the same
+messages `/quote` can pick from — the most recent `QUOTE_HISTORY_LIMIT` messages,
+with the bot/empty/system/min-age filters applied — so it is a leaderboard for
+that window, not for the channel's entire history. Names are grouped
+case-insensitively and mentions are resolved to nicknames.
+
+It is served by `GET /leaderboard`, which returns JSON:
+
+```bash
+curl http://127.0.0.1:7433/leaderboard
+curl 'http://127.0.0.1:7433/leaderboard?channelId=123456789012345678&top=20'
+```
+
+```json
+{
+  "channelId": "123456789012345678",
+  "window": 500,
+  "total": 412,
+  "entries": [{ "name": "Namn", "count": 37 }]
+}
+```
+
+`channelId` defaults to `QUOTE_CHANNEL_ID` and `top` to 10 (max 25). The
+endpoint uses the same passphrase check as `/speak` — send `x-passphrase` when
+`WEB_PASSPHRASE` is set. Results are cached in memory for five minutes per
+channel, so refreshing the page does not re-read the channel history.
+
 ## CLI
 
 Print a random message as JSON and exit, without running the bot:
@@ -103,6 +133,7 @@ The same endpoint works from anything that speaks HTTP:
 
 ```bash
 curl http://127.0.0.1:7433/health
+curl http://127.0.0.1:7433/leaderboard
 curl -X POST http://127.0.0.1:7433/speak -H 'content-type: application/json' -d '{}'
 curl -X POST http://127.0.0.1:7433/speak -H 'content-type: application/json' -d '{"channelId":"123456789012345678"}'
 ```
